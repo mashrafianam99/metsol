@@ -1050,7 +1050,6 @@ function Results() {
     setPreview(null);
     setUploadError("");
     if (pdf.type && pdf.type !== "application/pdf") return setUploadError("Choose a PDF file.");
-    if (pdf.size > 4 * 1024 * 1024) return setUploadError("The PDF must be 4 MB or smaller.");
     setBusy("preview");
     try {
       setPreview(await request("/api/admin/results/import/preview", { method: "POST", form: formFor(pdf) }));
@@ -1101,7 +1100,7 @@ function Results() {
         >
           <span className="ad-drop-icon"><Icon name="upload" size={24} /></span>
           <strong>{file ? file.name : "Drop the university result PDF here"}</strong>
-          <small>{file ? `${(file.size / 1024 / 1024).toFixed(2)} MB` : "Text-based PDF, up to 4 MB, with a single header row"}</small>
+          <small>{file ? `${(file.size / 1024 / 1024).toFixed(2)} MB` : "Text-based PDF, up to 15 MB, with a single header row"}</small>
           <button type="button" className="ad-btn ghost" onClick={() => inputRef.current?.click()} disabled={Boolean(busy)}>{file ? "Choose another file" : "Browse files"}</button>
           <input ref={inputRef} type="file" accept="application/pdf,.pdf" hidden onChange={(event) => choose(event.target.files?.[0])} />
         </div>

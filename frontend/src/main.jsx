@@ -2092,8 +2092,6 @@ function OfficialUniversityResult({ onOfficialResult }) {
       } catch {
         reject(new Error(request.status === 401
           ? "Sign in before requesting result documents."
-          : request.status === 413
-            ? "The PDF must be 4 MB or smaller."
           : request.status === 403
             ? "You are not authorized to import result documents."
             : "The result service returned an unreadable response."));
@@ -2116,10 +2114,6 @@ function OfficialUniversityResult({ onOfficialResult }) {
     }
     if (!selectedFile.name.toLowerCase().endsWith(".pdf")) {
       setMessage("Choose a file with the .pdf extension.");
-      return;
-    }
-    if (selectedFile.size > 4 * 1024 * 1024) {
-      setMessage("The PDF must be 4 MB or smaller.");
       return;
     }
 
@@ -2175,7 +2169,7 @@ function OfficialUniversityResult({ onOfficialResult }) {
           <div className="card-header">
             <div>
               <h3>Upload University Result PDF</h3>
-              <span>Admin-only import · PDF files up to 4 MB</span>
+              <span>Admin-only import · PDF files up to 15 MB</span>
             </div>
           </div>
           <div className="result-upload-controls">
