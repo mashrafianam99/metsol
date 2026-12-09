@@ -56,17 +56,35 @@ const identifyHeader = (line) => {
   const hasGradeOrMarks = keys.has("grade") || keys.has("marks");
 
   if (!keys.has("studentId") || !keys.has("credits") || !hasCourse || !hasGradeOrMarks) return null;
-  return { columns, itemStarts: line.items.map(({ x }) => x) };
+  return {
+    columns,
+    itemStarts: line.items.map(({ x }) => x),
+    itemSpans: line.items.map((item) => ({ start: item.x, end: item.x + itemWidth(item) })),
+  };
+};
+
+// Real PDF text items carry a width; hand-built lines (tests) may not, so estimate one.
+const itemWidth = (item) => (item.width > 0 ? item.width : String(item.str ?? "").length * 5);
+
+// A cell belongs to the header whose span contains the cell's centre (handles centred and
+// right-aligned columns, where a wide value starts left of its header). Otherwise it belongs
+// to the last header starting at or before the cell (left-aligned columns).
+const columnIndexFor = (item, header) => {
+  const centre = item.x + itemWidth(item) / 2;
+  const containing = header.itemSpans.findIndex(({ start, end }) => centre >= start - 1 && centre <= end + 1);
+  if (containing >= 0) return containing;
+  let columnIndex = -1;
+  for (let index = 0; index < header.itemStarts.length; index += 1) {
+    if (item.x >= header.itemStarts[index] - 1) columnIndex = index;
+    else break;
+  }
+  return columnIndex;
 };
 
 const mapRowCells = (line, header) => {
   const cells = new Map();
   for (const item of line.items) {
-    let columnIndex = -1;
-    for (let index = 0; index < header.itemStarts.length; index += 1) {
-      if (item.x >= header.itemStarts[index] - 1) columnIndex = index;
-      else break;
-    }
+    const columnIndex = columnIndexFor(item, header);
     if (columnIndex < 0) continue;
     const column = header.columns.find(({ index }) => index === columnIndex);
     if (!column) continue;
@@ -82,7 +100,13 @@ const parseResultRow = (cells) => {
   const courseTitle = cells.get("courseTitle")?.trim() || null;
   const hasResultContent = cells.has("grade") || cells.has("marks") || cells.has("credits");
 
-  if (!rawStudentId && !hasResultContent) return null;
+  // Lines without any grade, marks or credit cell are not result rows: titles, page headers,
+  // footers, signature lines and notes that happen to sit over the table's columns.
+  if (!hasResultContent) return null;
+  // Summary lines such as "Total credits 18.0" or "Semester GPA 3.50" carry numbers but neither a
+  // Student ID nor a letter grade; they are not student records. A line that has a grade but no
+  // Student ID is a damaged record, so it still stops the import below rather than being dropped.
+  if (!/\d/u.test(rawStudentId) && !cells.has("grade")) return null;
   if (!studentIdNormalized || (!courseCode && !courseTitle)) {
     throw new ResultPdfError("A result row could not be reliably associated with a Student ID and course.", "UNRELIABLE_RESULT_ROW");
   }

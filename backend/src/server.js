@@ -79,7 +79,9 @@ const roles=(...r)=>(req,res,next)=>r.includes(req.user?.role)?next():res.status
 const jwtSecret=process.env.JWT_SECRET;
 if(!jwtSecret||jwtSecret.length<32||jwtSecret.startsWith('replace-this-'))throw new Error('JWT_SECRET must be set to a random string of at least 32 characters. See backend/.env.example.');
 const frontendBaseUrl = (process.env.FRONTEND_URL || 'http://localhost:5173').replace(/\/+$/, '');
-const resultUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 15 * 1024 * 1024, files: 1 } }).single('file');
+// Vercel rejects request bodies over 4.5 MB before they reach Express, so stay below that.
+const MAX_RESULT_PDF_BYTES = 4 * 1024 * 1024;
+const resultUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_RESULT_PDF_BYTES, files: 1 } }).single('file');
 const aiDocumentUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_AI_DOCUMENT_BYTES, files: 1 } }).single('file');
 const handleAiDocumentUpload = (req, res, next) => aiDocumentUpload(req, res, (error) => {
   if (!error) return next();
@@ -94,7 +96,7 @@ const handleAiDocumentUpload = (req, res, next) => aiDocumentUpload(req, res, (e
 const handleResultUpload = (req, res, next) => resultUpload(req, res, (error) => {
   if (!error) return next();
   if (error instanceof multer.MulterError && error.code === 'LIMIT_FILE_SIZE') {
-    return res.status(413).json({ error: 'The PDF must be 15 MB or smaller.' });
+    return res.status(413).json({ error: 'The PDF must be 4 MB or smaller.' });
   }
   if (error instanceof multer.MulterError) {
     return res.status(400).json({ error: 'Upload one PDF file to continue.' });
@@ -124,7 +126,7 @@ const resultPdfErrorResponse = (res, error) => {
     return res.status(status).json({ error: error.message, code: error.code });
   }
   console.error('University result PDF processing failed:', error);
-  return res.status(500).json({ error: 'Unable to process this result PDF.' });
+  return res.status(500).json({ error: 'The server could not read this PDF right now. Please try again; if it keeps failing, contact the portal administrator.', code: 'PDF_ENGINE_ERROR' });
 };
 
 app.get('/api/health',(_,res)=>res.json({ok:true,service:'Smart University Portal API'}));
